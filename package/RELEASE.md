@@ -1,5 +1,10 @@
 # aux4/jwt 0.1.0
 
+## Security rebuild
+
+Rebuild releases with the pinned Go 1.26.11 toolchain so shipped binaries
+include the current Go standard-library security fixes.
+
 First release: local JWT verification against a JWKS file on disk, with no network call anywhere in the verification path.
 
 - **`aux4 jwt verify`** — checks the signature against a local key set and enforces the claim checks you configure, then prints the claims as JSON. `--claim` pulls out one value, `--quiet true` makes it a pure exit-code gate. Fails closed: any problem is a non-zero exit with an empty stdout, and the token itself is never printed in output, errors or logs.
