@@ -1,0 +1,13 @@
+{
+  "name": "@aux4/sso-jwt",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./js/verify.mjs",
+  "files": ["js/verify.mjs"],
+  "dependencies": {
+    "@noble/post-quantum": "0.7.1",
+    "aws-jwt-verify": "5.2.1",
+    "jose": "6.2.19"
+  }
+}
