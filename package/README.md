@@ -5,8 +5,7 @@ verification path. Point it at a key set you already have, hand it a token, and
 it either prints the claims or exits non-zero — fast enough for a per-request
 check, and usable on a host with no outbound access at all.
 
-It is built on the Go standard library alone: no JOSE dependency, nothing to
-audit beyond the package itself.
+ML-DSA-87 verification uses Cloudflare CIRCL.
 
 ## Installation
 
@@ -143,7 +142,7 @@ precedence rule, so it is always unambiguous which credential was checked.
 ## Algorithms
 
 Accepted: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`,
-`ES384`, `ES512`, `EdDSA`.
+`ES384`, `ES512`, `EdDSA`, `ML-DSA-87`.
 
 `none` and the HMAC family (`HS256` and friends) are rejected unconditionally.
 **No flag or environment variable can enable them**, and asking for one is a
@@ -154,7 +153,7 @@ aux4 jwt verify --tokenFile token.txt --jwksFile jwks.json --algorithms HS256
 ```
 
 ```text
-unsupported algorithm "HS256" (supported: RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384, ES512, EdDSA)
+unsupported algorithm "HS256" (supported: RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384, ES512, EdDSA, ML-DSA-87)
 ```
 
 This is what stops the classic algorithm-confusion attack, in which a forger

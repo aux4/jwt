@@ -14,7 +14,7 @@ it suitable for a hot path or a host with no outbound access.
 - The signature, against a key from the JWKS chosen by the token's `kid` and
   constrained to the key type the algorithm requires.
 - The algorithm. Only RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384,
-  ES512 and EdDSA are ever accepted. A token declaring `none` or an HMAC
+  ES512 and ML-DSA-87 or EdDSA are ever accepted. A token declaring `none` or an HMAC
   algorithm such as HS256 is rejected outright; there is no option to allow
   them. This is what blocks the algorithm-confusion attack in which a forger
   signs a token with the JWKS public key used as an HMAC secret.

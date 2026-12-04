@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
 	"os"
 	"path/filepath"
 	"testing"
@@ -564,4 +565,26 @@ func padLeft(b []byte, size int) []byte {
 	out := make([]byte, size)
 	copy(out[size-len(b):], b)
 	return out
+}
+
+func TestVerifyMLDSA87(t *testing.T) {
+	pub, priv, err := mldsa87.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "jwks.json")
+	writeKeySet(t, path, keySet{Keys: []jwk{{Kty: "AKP", Alg: "ML-DSA-87", Kid: "pq", Pub: base64.RawURLEncoding.EncodeToString(pub.Bytes())}}})
+	input := encodeSegments(t, "ML-DSA-87", "pq", baseClaims())
+	sig := make([]byte, mldsa87.SignatureSize)
+	if err := mldsa87.SignTo(priv, []byte(input), nil, false, sig); err != nil {
+		t.Fatal(err)
+	}
+	token := func() string { return input + "." + base64.RawURLEncoding.EncodeToString(sig) }
+	if _, err := Verify(token(), path, VerifyOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	sig[0] ^= 1
+	if _, err := Verify(token(), path, VerifyOptions{}); err == nil {
+		t.Fatal("modified signature accepted")
+	}
 }

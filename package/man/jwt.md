@@ -17,7 +17,7 @@ paying for an HTTP round trip to the issuer.
   Setup time only; nothing in the verification path ever calls it.
 
 Only asymmetric signature algorithms are accepted: RS256, RS384, RS512, PS256,
-PS384, PS512, ES256, ES384, ES512 and EdDSA. `none` and the HMAC family are
+PS384, PS512, ES256, ES384, ES512 and ML-DSA-87 or EdDSA. `none` and the HMAC family are
 rejected unconditionally, and no flag or environment variable can enable them.
 
 Every option can be set by environment variable as well as by flag, with the

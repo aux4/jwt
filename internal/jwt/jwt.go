@@ -4,10 +4,6 @@
 // trust anchor used at verification time is a plain local file that cannot be
 // swapped by whoever controls the network.
 //
-// The implementation is built only on the Go standard library - no third-party
-// JWT/JOSE dependency - so the trusted computing base of a verifier stays
-// small and auditable.
-//
 // Security posture:
 //
 //   - Only asymmetric signature algorithms are accepted (RS*, PS*, ES*, EdDSA).
@@ -42,6 +38,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
 )
 
 // Claims is the decoded JWT payload (the second segment).
@@ -72,6 +70,7 @@ const (
 	schemePSS
 	schemeECDSA
 	schemeEdDSA
+	schemeMLDSA87
 )
 
 type algSpec struct {
@@ -92,16 +91,17 @@ type algSpec struct {
 // design: an algorithm that is not in this map cannot be enabled by any flag,
 // environment variable or token header.
 var supportedAlgorithms = map[string]algSpec{
-	"RS256": {kty: "RSA", scheme: schemePKCS1, hash: crypto.SHA256},
-	"RS384": {kty: "RSA", scheme: schemePKCS1, hash: crypto.SHA384},
-	"RS512": {kty: "RSA", scheme: schemePKCS1, hash: crypto.SHA512},
-	"PS256": {kty: "RSA", scheme: schemePSS, hash: crypto.SHA256},
-	"PS384": {kty: "RSA", scheme: schemePSS, hash: crypto.SHA384},
-	"PS512": {kty: "RSA", scheme: schemePSS, hash: crypto.SHA512},
-	"ES256": {kty: "EC", crv: "P-256", scheme: schemeECDSA, hash: crypto.SHA256, sigSize: 64},
-	"ES384": {kty: "EC", crv: "P-384", scheme: schemeECDSA, hash: crypto.SHA384, sigSize: 96},
-	"ES512": {kty: "EC", crv: "P-521", scheme: schemeECDSA, hash: crypto.SHA512, sigSize: 132},
-	"EdDSA": {kty: "OKP", crv: "Ed25519", scheme: schemeEdDSA},
+	"RS256":     {kty: "RSA", scheme: schemePKCS1, hash: crypto.SHA256},
+	"RS384":     {kty: "RSA", scheme: schemePKCS1, hash: crypto.SHA384},
+	"RS512":     {kty: "RSA", scheme: schemePKCS1, hash: crypto.SHA512},
+	"PS256":     {kty: "RSA", scheme: schemePSS, hash: crypto.SHA256},
+	"PS384":     {kty: "RSA", scheme: schemePSS, hash: crypto.SHA384},
+	"PS512":     {kty: "RSA", scheme: schemePSS, hash: crypto.SHA512},
+	"ES256":     {kty: "EC", crv: "P-256", scheme: schemeECDSA, hash: crypto.SHA256, sigSize: 64},
+	"ES384":     {kty: "EC", crv: "P-384", scheme: schemeECDSA, hash: crypto.SHA384, sigSize: 96},
+	"ES512":     {kty: "EC", crv: "P-521", scheme: schemeECDSA, hash: crypto.SHA512, sigSize: 132},
+	"ML-DSA-87": {kty: "AKP", scheme: schemeMLDSA87},
+	"EdDSA":     {kty: "OKP", crv: "Ed25519", scheme: schemeEdDSA},
 }
 
 // DefaultAlgorithms is the algorithm allow-list applied when the caller does
@@ -112,7 +112,7 @@ var DefaultAlgorithms = []string{
 	"RS256", "RS384", "RS512",
 	"PS256", "PS384", "PS512",
 	"ES256", "ES384", "ES512",
-	"EdDSA",
+	"EdDSA", "ML-DSA-87",
 }
 
 // MinRSAKeyBits is the smallest RSA modulus this verifier will use. Keys
@@ -127,6 +127,7 @@ func SupportedAlgorithms() []string {
 }
 
 type jwk struct {
+	Pub string `json:"pub"`
 	Kty string `json:"kty"`
 	Kid string `json:"kid"`
 	Use string `json:"use"`
@@ -463,6 +464,16 @@ func buildPublicKey(k jwk, spec algSpec) (crypto.PublicKey, error) {
 		return buildRSAPublicKey(k)
 	case "EC":
 		return buildECPublicKey(k, spec)
+	case "AKP":
+		raw, err := base64.RawURLEncoding.DecodeString(k.Pub)
+		if err != nil || len(raw) != mldsa87.PublicKeySize || k.Alg != "ML-DSA-87" {
+			return nil, errors.New("invalid ML-DSA-87 JWK")
+		}
+		var key mldsa87.PublicKey
+		if err := key.UnmarshalBinary(raw); err != nil {
+			return nil, err
+		}
+		return &key, nil
 	case "OKP":
 		return buildEd25519PublicKey(k)
 	}
@@ -585,6 +596,9 @@ func verifySignature(spec algSpec, key crypto.PublicKey, signingInput, sig []byt
 		digest := hashOf(spec.hash, signingInput)
 		return ecdsa.Verify(pub, digest, r, s)
 
+	case schemeMLDSA87:
+		pub, ok := key.(*mldsa87.PublicKey)
+		return ok && len(sig) == mldsa87.SignatureSize && mldsa87.Verify(pub, signingInput, nil, sig)
 	case schemeEdDSA:
 		pub, ok := key.(ed25519.PublicKey)
 		if !ok {
